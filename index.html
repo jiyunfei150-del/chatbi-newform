@@ -321,6 +321,7 @@ button{font:inherit;color:inherit}
 .chips:has(.cg){column-gap:18px;row-gap:8px}
 .cg{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;padding:5px 6px 5px 12px;border-radius:999px;background:var(--glass-hi);border:1px solid var(--glass-edge);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 10px 24px -16px rgba(0,0,0,.45)}
 .cg-l{font:500 11px var(--f-mono);color:var(--ink2);letter-spacing:.06em;margin-right:2px}
+.chip.more{background:transparent;border-style:dashed;color:var(--ink2)}
 .chip.on{background:var(--dock);color:var(--on-dark);border-color:transparent;box-shadow:0 0 0 1.5px var(--accent),0 8px 20px -12px rgba(18,28,48,.4)}
 .chip .sw{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}
 .chip svg{width:14px;height:10px;fill:currentColor;opacity:.75;margin-right:6px;vertical-align:0}
@@ -355,13 +356,11 @@ button{font:inherit;color:inherit}
 :root[data-theme="anime"] .board .card{background:rgba(30,22,18,.12);border:2px solid #fff;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none;text-shadow:0 1px 2px rgba(0,0,0,.45)}
 :root[data-theme="hud"] .board .card{border:2px solid #f6c453}
 :root[data-theme="anime"] .card.sel,:root[data-theme="hud"] .card.sel{box-shadow:0 0 0 3px var(--accent),0 0 0 9px var(--accent-soft)}
-.mascot{display:none}
-:root[data-theme="anime"] .mascot{display:block;position:absolute;right:4px;bottom:0;height:calc(100% + 26px);max-height:330px;width:auto;pointer-events:none;filter:drop-shadow(0 6px 14px rgba(0,0,0,.45))}
-:root[data-theme="anime"] .card[data-id="hero"]{padding-right:118px}
 :root[data-theme="anime"] .hero-num span{text-shadow:none}
-:root[data-theme="anime"] .canvas[data-layout="dense"] .card[data-id="hero"]{padding-right:92px}
-:root[data-theme="anime"] .canvas[data-layout="dense"] .mascot{max-height:250px}
-@media (max-width:760px){:root[data-theme="anime"] .card[data-id="hero"]{padding-right:96px}:root[data-theme="anime"] .mascot{max-height:260px}
+.mascot-slot{display:none;grid-column:span 2;position:relative;min-height:0;pointer-events:none}
+:root[data-theme="anime"] .mascot-slot{display:block}
+.mascot-slot img{position:absolute;left:50%;bottom:0;transform:translateX(-50%);height:100%;max-height:380px;width:auto;filter:drop-shadow(0 8px 16px rgba(0,0,0,.5))}
+@media (max-width:760px){:root[data-theme="anime"] .mascot-slot{display:none}
   .chips:has(.cg){flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;padding:2px 2px 6px;-webkit-mask:linear-gradient(90deg,#000 88%,transparent)}
   .chips:has(.cg)::-webkit-scrollbar{display:none}
   .cg{flex:none;flex-wrap:nowrap}}
@@ -409,12 +408,12 @@ button{font:inherit;color:inherit}
       <div class="board" id="board">
         <article class="card glass" data-id="hero" tabindex="0">
           <div class="card-h"><button class="grip" type="button" aria-label="拖动调整位置"></button><span class="eyebrow" id="heroEye">近 7 天充值 · 11-25 至 12-01</span><span class="sp"></span><span class="busy">正在改</span></div>
-          <img class="mascot" src="img/mascot.png" alt="">
           <div class="hero-num"><span id="heroNum">4,820</span><small>元</small></div>
           <div class="delta" id="heroDelta"></div>
           <p class="hero-line" id="heroLine"></p>
         </article>
 
+        <div class="mascot-slot" id="mslot" aria-hidden="true"><img src="img/mascot.png" alt=""></div>
         <article class="card glass" data-id="comp" tabindex="0">
           <div class="card-h"><button class="grip" type="button" aria-label="拖动调整位置"></button><h2 id="compTitle">多出来的钱从哪来</h2><span class="sp"></span><span class="busy">正在改</span><div class="legend" id="compLegend"></div></div>
           <div class="rows" id="compRows"></div>
@@ -521,7 +520,8 @@ function restore(i){
   cur=i;state=clone(versions[i].state);vt(()=>{applyBoard();applyOrder();renderAll(true);});renderVersions();renderDock();
   say(['回到了 ',{b:'v'+(i+1)+' '+versions[i].label},'。后面的版本还留着，点一下就能切回去；在这一版上再改，后面的会被替换。']);
 }
-function applyOrder(){state.order.forEach(id=>board.appendChild(cardEl(id)));}
+function applyOrder(){state.order.forEach(id=>board.appendChild(cardEl(id)));placeMascot();}
+function placeMascot(){cardEl('hero').after($('mslot'));}
 
 /* ---------- 对话流 ---------- */
 function bubble(role){const m=document.createElement('div');m.className='msg '+role;feed.appendChild(m);feed.scrollTop=feed.scrollHeight;return m;}
@@ -747,12 +747,13 @@ const RULES={
 function renderDock(){
   const t=$('target'),box=$('chips');box.textContent='';
   if(sel==='board'){t.textContent='已选：整个看板';t.classList.add('on');$('cmd').placeholder='对整个看板说，比如「换成看板娘」「单列排版」「加个筛选框」';
-    const B=state.board,grp=(name,items)=>{const g=document.createElement('div');g.className='cg';g.innerHTML='<span class="cg-l">'+name+'</span>';
-      items.forEach(([html,key,on])=>{const b=document.createElement('button');b.type='button';b.className='chip'+(on?' on':'');b.innerHTML=html;b.setAttribute('aria-pressed',on?'true':'false');b.onclick=()=>act('board',key);g.appendChild(b);});box.appendChild(g);};
-    grp('平台主题',THEMES.filter(x=>x.grp==='plat').map(x=>['<i class="sw" style="background:'+x.sw+'"></i>'+x.name,'th_'+x.id,B.theme===x.id]));
-    grp('新主题',THEMES.filter(x=>x.grp==='new').map(x=>['<i class="sw" style="background:'+x.sw+'"></i>'+x.name,'th_'+x.id,B.theme===x.id]));
-    grp('布局',LAYOUTS.map(x=>[LICON[x.id]+x.name,'ly_'+x.id,B.layout===x.id]));
-    grp('筛选',[[B.filter?'去掉筛选框':'＋ 加筛选框','filter',false]]);}
+    /* 整板建议只露几个、每次随机：2 个主题 + 1 个布局 + 筛选框，其余靠「换一批」或直接打字 */
+    const B=state.board,pick=(arr,n)=>arr.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).slice(0,n).map(x=>x[1]),
+      add=(html,on)=>{const b=document.createElement('button');b.type='button';b.className='chip';b.innerHTML=html;b.onclick=on;box.appendChild(b);};
+    pick(THEMES.filter(x=>x.id!==B.theme),2).forEach(x=>add('<i class="sw" style="background:'+x.sw+'"></i>换成'+x.name,()=>act('board','th_'+x.id)));
+    pick(LAYOUTS.filter(x=>x.id!==B.layout),1).forEach(x=>add(LICON[x.id]+x.name,()=>act('board','ly_'+x.id)));
+    add(B.filter?'去掉筛选框':'＋ 加筛选框',()=>act('board','filter'));
+    add('<span aria-hidden="true">↻</span> 换一批',renderDock);box.lastChild.classList.add('more');}
   else if(sel){t.textContent='已选：'+NAMES[sel];t.classList.add('on');$('cmd').placeholder='对「'+NAMES[sel]+'」说，比如「'+(chipsFor(sel)[0]||['改一下'])[0]+'」';
     chipsFor(sel).forEach(([label,key])=>{const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=label;b.onclick=()=>act(sel,key);box.appendChild(b);});}
   else{t.textContent='未选中卡片';t.classList.remove('on');$('cmd').placeholder='点一张卡片，直接对它说要改什么';
@@ -874,10 +875,15 @@ function renderFbar(){
   $('fsum').innerHTML='<b>'+ix.length+'</b> 天 · <b>'+fmt(s)+'</b> 元'+(f!=='all'?' · 占两周 '+Math.round(s/TOTAL*100)+'%':'');
   requestAnimationFrame(()=>{const on=fb.querySelector('.fseg button[aria-checked="true"]'),k=fb.querySelector('.knob');if(on&&on.offsetWidth){k.style.width=on.offsetWidth+'px';k.style.transform='translateX('+on.offsetLeft+'px)';}});
 }
+/* 看板娘主题：在结论卡后面让出 2 栏给看板娘站着；2 栏从结论卡同一行的卡里匀（宽的多让），整行只有结论卡就结论卡让 */
+function spans(B,L){const sp={...L.sp};if(B.theme!=='anime')return sp;
+  const o=state.order,i=o.indexOf('hero'),m=[o[i+1],o[i-1]].find(id=>id&&sp[id]+sp.hero===12);
+  if(!m)sp.hero=Math.max(sp.hero-2,4);else if(sp[m]>=8)sp[m]-=2;else{sp[m]--;sp.hero--;}
+  return sp;}
 function applyBoard(){
   const B=state.board,L=LAYOUTS.find(x=>x.id===B.layout);
   document.documentElement.dataset.theme=B.theme;canvas.dataset.layout=B.layout;
-  board.querySelectorAll('.card').forEach(c=>c.style.setProperty('--sp',L.sp[c.dataset.id]));
+  const sp=spans(B,L);board.querySelectorAll('.card').forEach(c=>c.style.setProperty('--sp',sp[c.dataset.id]));placeMascot();
   renderFbar();
 }
 function filterSay(f){
@@ -929,10 +935,10 @@ window.addEventListener('pointermove',e=>{if(!drag)return;const c=drag.card,br=b
   if(o&&o!==c&&board.contains(o)){drag.t=now;flipSwap(c,o);const br2=board.getBoundingClientRect();c.style.transform='translate('+(e.clientX-drag.offX-(br2.left+c.offsetLeft))+'px,'+(e.clientY-drag.offY-(br2.top+c.offsetTop))+'px) scale(1.015)';}});
 window.addEventListener('pointerup',()=>{if(!drag)return;const c=drag.card;c.classList.remove('dragging');
   c.style.transition=RM?'none':'transform .32s cubic-bezier(.2,.8,.2,1)';c.style.transform='';setTimeout(()=>{c.style.transition='';},340);
-  state.order=[...board.children].map(x=>x.dataset.id);const changed=state.order.join()!==drag.before;drag=null;
+  state.order=[...board.querySelectorAll('.card')].map(x=>x.dataset.id);applyBoard();const changed=state.order.join()!==drag.before;drag=null;
   if(changed)pushVersion('调整位置');});
 function flipSwap(a,b){const cards=[...board.children].filter(x=>x!==a);const first=new Map(cards.map(x=>[x,x.getBoundingClientRect()]));
-  const ph=document.createComment('');board.replaceChild(ph,a);board.replaceChild(a,b);board.replaceChild(b,ph);
+  const ph=document.createComment('');board.replaceChild(ph,a);board.replaceChild(a,b);board.replaceChild(b,ph);placeMascot();
   if(RM)return;cards.forEach(x=>{const f=first.get(x),l=x.getBoundingClientRect(),dx=f.left-l.left,dy=f.top-l.top;if(!dx&&!dy)return;
     x.style.transition='none';x.style.transform='translate('+dx+'px,'+dy+'px)';void x.offsetWidth;x.style.transition='transform .38s cubic-bezier(.2,.8,.2,1)';x.style.transform='';setTimeout(()=>{x.style.transition='';},400);});}
 
